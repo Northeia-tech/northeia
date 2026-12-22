@@ -124,8 +124,8 @@
 .compass-static :is(.compass-path, .compass-milestone) { display: none; }
 
 .journey-compass { display: none; position: fixed; left: 0; top: 0; z-index: 30; width: 600px; height: 600px; transform-origin: 0 0; pointer-events: none; will-change: transform; contain: layout style; }
-.journey-compass-tilt { width: 100%; height: 100%; }
-.journey-compass-disc { position: absolute; inset: 30px; border-radius: 50%; background: #0b171ef2; box-shadow: 0 0 0 calc(var(--line, 1) * 1px) #c4e68b40, 0 calc(var(--line, 1) * 8px) calc(var(--line, 1) * 24px) #0b171e55; opacity: 0; }
+.journey-compass-tilt { position: relative; width: 100%; height: 100%; } /* positioned so it paints above the badge disc */
+.journey-compass-disc { position: absolute; inset: 30px; border-radius: 50%; background: #0b171ef2; box-shadow: 0 0 0 calc(var(--line, 1) * 1px) #c4e68b80, 0 calc(var(--line, 1) * 8px) calc(var(--line, 1) * 24px) #0b171e55; opacity: 0; }
 .home-page[data-journey] .journey-compass { display: block; }
 .home-page[data-journey] .compass-static { visibility: hidden; }
 .home-page:not([data-journey]) .compass-slot-optional { display: none; }

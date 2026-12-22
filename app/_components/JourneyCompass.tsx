@@ -57,7 +57,7 @@ export default function JourneyCompass() {
             const gutter = Math.max(64, (vw - 1192) / 2)
             return { x: Math.min(vw - size - 10, vw - gutter / 2 - size / 2), y: vh / 2 - size / 2, size }
           }
-          return { x: vw - 44 - 14, y: vh - 44 - 14, size: 44 }
+          return { x: vw - 52 - 14, y: vh - 52 - 14, size: 52 }
         }
 
         let lastTone = -1
@@ -85,10 +85,10 @@ export default function JourneyCompass() {
 
           const scale = target.size / BASE
           el.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) scale(${scale})`
-          // Keep hairlines at least ~0.8px on screen however small the compass gets.
-          const line = Math.max(1, 0.8 / scale)
-          if (Math.abs(line - lastLine) / line > 0.04) { el.style.setProperty('--line', line.toFixed(2)); lastLine = line }
           const docked = leave * (1 - arrive)
+          // Keep hairlines visible however small the compass gets; the docked badge gets bolder strokes.
+          const line = Math.max(1, (0.8 + 1.4 * docked) / scale)
+          if (Math.abs(line - lastLine) / line > 0.04) { el.style.setProperty('--line', line.toFixed(2)); lastLine = line }
           disc.style.opacity = docked.toFixed(3)
 
           // Colour follows the stop it is leaving/approaching; the dock badge is always dark.
@@ -119,38 +119,56 @@ export default function JourneyCompass() {
         gsap.set(path, { strokeDashoffset: 1, opacity: 0 })
         gsap.set(stones, { opacity: 0, scale: 0.6, transformOrigin: 'center' })
         const no = { immediateRender: false }
-        // Section triggers live outside this component's GSAP scope, so resolve them from the page.
-        const section = (selector: string) => page.querySelector<HTMLElement>(selector)
         const full = !constrained
 
-        // Intro: "vamos encontrar a direção" — the needle searches, signals scatter.
-        const search = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: section('.story-intro'), start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } })
-        search.fromTo(needle, { rotation: 28 }, { rotation: -130, ...no }, 0)
-        if (full) search.fromTo(points, { x: 0, y: 0, opacity: 1 }, { x: (k: number) => compassPoints[k].dx, y: (k: number) => compassPoints[k].dy, opacity: 0.35, ...no }, 0)
-        search.fromTo(orbits, { rotation: 0, scale: 1, opacity: 1 }, { rotation: -35, scale: 0.8, opacity: 0.3, ...no }, 0)
+        // One master timeline whose time unit is "pixels of scroll". Every inner state lives on it,
+        // so jumps, anchors and reverse scrolling always resolve to the same frame — no competing triggers.
+        const master = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
+        const docTop = (selector: string) => { const node = page.querySelector<HTMLElement>(selector); return node ? node.getBoundingClientRect().top + window.scrollY : 0 }
+        const docBottom = (selector: string) => { const node = page.querySelector<HTMLElement>(selector); return node ? node.getBoundingClientRect().bottom + window.scrollY : 0 }
+        const build = () => {
+          const vh = window.innerHeight
+          const max = Math.max(1, document.documentElement.scrollHeight - vh)
+          const span = (from: number, to: number) => ({ at: Math.max(0, from), length: Math.max(1, to - from) })
+          master.clear()
 
-        // Chapters: signals converge → needle finds north → the path is drawn.
-        const story = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: section('.story-chapters'), start: 'top center', end: 'bottom center', scrub: 0.6 } })
-        if (full) story.fromTo(points, { x: (k: number) => compassPoints[k].dx, y: (k: number) => compassPoints[k].dy, opacity: 0.35 }, { x: 0, y: 0, opacity: 1, duration: 1.1, ...no }, 0)
-        story.fromTo(orbits, { rotation: -35, scale: 0.8, opacity: 0.3 }, { rotation: 0, scale: 1, opacity: 1, duration: 1.1, ...no }, 0)
-        story.fromTo(needle, { rotation: -130 }, { rotation: 0, duration: 0.8, ...no }, 1)
-        story.fromTo(orbits, { rotation: 0, scale: 1, opacity: 1 }, { rotation: 35, scale: 1.08, opacity: 0.35, duration: 1, ...no }, 2)
-        story.fromTo(points, { opacity: 1 }, { opacity: 0.2, duration: 0.8, ...no }, 2)
-        story.fromTo(needle, { scale: 1, y: 0 }, { scale: 0.5, y: -100, duration: 0.9, ...no }, 2)
-        story.fromTo(path, { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.9, ...no }, 2.05)
-        story.fromTo(stones, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, stagger: 0.15, duration: 0.4, ...no }, 2.15)
+          // Intro: "vamos encontrar a direção" — the needle searches, signals scatter.
+          const search = span(docTop('.story-intro') - vh, docBottom('.story-intro') - vh)
+          master.fromTo(needle, { rotation: 28 }, { rotation: -130, duration: search.length, ...no }, search.at)
+          if (full) master.fromTo(points, { x: 0, y: 0, opacity: 1 }, { x: (k: number) => compassPoints[k].dx, y: (k: number) => compassPoints[k].dy, opacity: 0.35, duration: search.length, ...no }, search.at)
+          master.fromTo(orbits, { rotation: 0, scale: 1, opacity: 1 }, { rotation: -35, scale: 0.8, opacity: 0.3, duration: search.length, ...no }, search.at)
 
-        // After the story: the compass resets to its clean form and travels with the visitor.
-        const settle = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: section('.story-outro'), start: 'top center', end: 'bottom center', scrub: 0.6 } })
-        settle.fromTo(needle, { scale: 0.5, y: -100 }, { scale: 1, y: 0, ...no }, 0)
-        settle.fromTo(orbits, { rotation: 35, scale: 1.08, opacity: 0.35 }, { rotation: 0, scale: 1, opacity: 1, ...no }, 0)
-        settle.fromTo(points, { opacity: 0.2 }, { opacity: 1, ...no }, 0)
-        settle.fromTo([path, stones], { opacity: 1 }, { opacity: 0, ...no }, 0)
+          // Chapters (three beats): signals converge → needle finds north → the path is drawn.
+          const story = span(docTop('.story-chapters') - vh / 2, docBottom('.story-chapters') - vh / 2)
+          const beat = story.length / 3
+          const at = (n: number) => story.at + n * beat
+          if (full) master.fromTo(points, { x: (k: number) => compassPoints[k].dx, y: (k: number) => compassPoints[k].dy, opacity: 0.35 }, { x: 0, y: 0, opacity: 1, duration: 1.1 * beat, ...no }, at(0))
+          master.fromTo(orbits, { rotation: -35, scale: 0.8, opacity: 0.3 }, { rotation: 0, scale: 1, opacity: 1, duration: 1.1 * beat, ...no }, at(0))
+          master.fromTo(needle, { rotation: -130 }, { rotation: 0, duration: 0.8 * beat, ...no }, at(1))
+          master.fromTo(orbits, { rotation: 0, scale: 1, opacity: 1 }, { rotation: 35, scale: 1.08, opacity: 0.35, duration: beat, ...no }, at(2))
+          master.fromTo(points, { opacity: 1 }, { opacity: 0.2, duration: 0.8 * beat, ...no }, at(2))
+          master.fromTo(needle, { scale: 1, y: 0 }, { scale: 0.5, y: -100, duration: 0.9 * beat, ...no }, at(2))
+          master.fromTo(path, { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration: 0.9 * beat, ...no }, at(2.05))
+          master.fromTo(stones, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, stagger: 0.15 * beat, duration: 0.4 * beat, ...no }, at(2.15))
 
-        // The rest of the page: one full sweep, so the needle lands back on north at the footer.
-        gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: section('#atuacao'), start: 'top center', endTrigger: page, end: 'bottom bottom', scrub: 0.6 } })
-          .fromTo(needle, { rotation: 0 }, { rotation: 360, ...no }, 0)
-          .fromTo(orbits, { rotation: 0 }, { rotation: -90, ...no }, 0)
+          // After the story: the compass returns to its clean form to travel with the visitor.
+          const settle = span(Math.max(story.at + story.length, docTop('.story-outro') - vh / 2), docBottom('.story-outro') - vh / 2)
+          master.fromTo(needle, { scale: 0.5, y: -100 }, { scale: 1, y: 0, duration: settle.length, ...no }, settle.at)
+          master.fromTo(orbits, { rotation: 35, scale: 1.08, opacity: 0.35 }, { rotation: 0, scale: 1, opacity: 1, duration: settle.length, ...no }, settle.at)
+          master.fromTo(points, { opacity: 0.2 }, { opacity: 1, duration: settle.length, ...no }, settle.at)
+          master.fromTo([path, stones], { opacity: 1 }, { opacity: 0, duration: settle.length, ...no }, settle.at)
+
+          // The rest of the page: one full sweep, so the needle lands back on north at the footer.
+          const sweep = span(Math.max(settle.at + settle.length, docTop('#atuacao') - vh / 2), max)
+          master.fromTo(needle, { rotation: 0 }, { rotation: 360, duration: sweep.length, ...no }, sweep.at)
+          master.fromTo(orbits, { rotation: 0 }, { rotation: -90, duration: sweep.length, ...no }, sweep.at)
+          master.set({}, {}, max) // the timeline always spans the whole page
+          master.time(window.scrollY)
+        }
+        // Smoothly chase the scroll position (the same 0.6s feel as a scrub), in either direction.
+        const chase = gsap.quickTo(master, 'time', { duration: 0.6, ease: 'power3' })
+        const driver = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (self) => chase(self.scroll()), onRefresh: build })
+        build()
 
         // Pointer tilt while the compass is in the hero.
         const listeners: Array<() => void> = []
@@ -174,6 +192,8 @@ export default function JourneyCompass() {
 
         ScrollTrigger.refresh()
         return () => {
+          driver.kill()
+          master.kill()
           listeners.forEach((remove) => remove())
           gsap.ticker.remove(tick)
           window.removeEventListener('scroll', wake)
