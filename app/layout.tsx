@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from 'next'
-import { DM_Sans, Instrument_Serif, Newsreader } from 'next/font/google'
+import { DM_Sans, Newsreader } from 'next/font/google'
 import CookieConsent from './_components/CookieConsent'
 import './globals.css'
 
 const sans = DM_Sans({ subsets: ['latin'], variable: '--font-dm-sans', display: 'swap' })
-const editorial = Instrument_Serif({ subsets: ['latin'], weight: '400', variable: '--font-editorial', display: 'swap' })
 
-// Fonte serifada do nome "Northeia" (usada via var(--font-wordmark) no page.tsx)
+// Serifada do logotipo; também é a fonte de todos os títulos do site.
 const wordmark = Newsreader({
   subsets: ['latin'],
   weight: ['400', '500'],
@@ -62,7 +61,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0B171E',
+  themeColor: '#07151E',
 }
 
 export default function RootLayout({
@@ -71,7 +70,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="pt-BR" className={`${wordmark.variable} ${sans.variable} ${editorial.variable}`}>
+    <html lang="pt-BR" className={`${wordmark.variable} ${sans.variable}`}>
       <body>
         {children}
         <CookieConsent />

@@ -68,7 +68,7 @@ export default function TermosDeUso() {
           de um acordo de confidencialidade. O tratamento de dados pessoais segue a nossa{' '}
           <Link
             href="/politica-de-privacidade"
-            className="border-b border-[#102F32]/40 text-[#102F32] transition-colors hover:border-[#E28A44] hover:text-[#B8651F]"
+            className="border-b border-[var(--pine)]/40 text-[var(--pine)] transition-colors hover:border-[var(--signal)]"
           >
             Política de Privacidade
           </Link>
